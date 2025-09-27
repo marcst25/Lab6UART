@@ -1,0 +1,115 @@
+// Universidad del Valle de Guatemala 
+// BE3029 - Electrónica Digital 2
+// Laboratorio  6- Comunicacón UART
+// Marcela Castañeda - 23717
+// MCU: ESP32 dev kit 1.1
+
+#include <Arduino.h>
+#include <stdint.h>
+#include <LiquidCrystal.h>
+
+//DEFINICIÓN DE PINES
+// LCD
+#define LCD_RS 21
+#define LCD_EN 22
+#define LCD_D4 19
+#define LCD_D5 18
+#define LCD_D6 5
+#define LCD_D7 17
+
+// Potenciómetros
+#define POT1_PIN 36
+#define POT2_PIN 35 
+
+//pines para leds
+#define LED_R_PIN 25
+#define LED_G_PIN 26
+#define LED_B_PIN 27
+
+//Configuración del PWM
+const int PWM_FREQ = 5000;
+const int PWM_RESOLUTION = 8;
+const int PWM_CHANNEL_R = 0;
+const int PWM_CHANNEL_G = 1;
+const int PWM_CHANNEL_B = 2;
+
+LiquidCrystal lcd(LCD_RS, LCD_EN, LCD_D4, LCD_D5, LCD_D6, LCD_D7);
+volatile uint8_t contadorAzul = 0;
+
+// ---------- Setup ----------
+void setup() {
+  Serial.begin(115200);
+
+  // LCD
+  lcd.begin(16, 2); 
+  lcd.clear();
+  
+  lcd.setCursor(0, 0);
+  lcd.print("R:    G:    B:   ");
+
+  // PWM
+  ledcSetup(PWM_CHANNEL_R, PWM_FREQ, PWM_RESOLUTION);
+  ledcSetup(PWM_CHANNEL_G, PWM_FREQ, PWM_RESOLUTION);
+  ledcSetup(PWM_CHANNEL_B, PWM_FREQ, PWM_RESOLUTION);
+
+  ledcAttachPin(LED_R_PIN, PWM_CHANNEL_R);
+  ledcAttachPin(LED_G_PIN, PWM_CHANNEL_G);
+  ledcAttachPin(LED_B_PIN, PWM_CHANNEL_B);
+
+}
+
+void loop() {
+    int crudoPot1 = analogRead(POT1_PIN); 
+    int crudoPot2 = analogRead(POT2_PIN);
+
+    uint8_t valorR = map(crudoPot1, 0, 4095, 0, 255); //Mapear los valores de los potenciómetros
+    uint8_t valorG = map(crudoPot2, 0, 4095, 0, 255);
+
+    ledcWrite(PWM_CHANNEL_R, valorR);
+    ledcWrite(PWM_CHANNEL_G, valorG);
+    ledcWrite(PWM_CHANNEL_B, contadorAzul);
+
+    // Enviar por Serial
+    Serial.print("ROJO:");
+    Serial.print(valorR);
+    Serial.print("  VERDE:");
+    Serial.print(valorG);
+    Serial.print("  AZUL:");
+    Serial.println(contadorAzul);
+
+    // Mostrar en LCD (valores debajo de R, G, B)
+    // POT1 (Rojo)
+    lcd.setCursor(0, 1);
+    lcd.print("    "); 
+    lcd.setCursor(0, 1);
+    lcd.print(valorR);
+
+    // POT2 (Verde)
+    lcd.setCursor(6, 1);
+    lcd.print("     ");
+    lcd.setCursor(6, 1);
+    lcd.print(valorG);
+
+    // Azul (contador)
+    lcd.setCursor(12, 1);
+    lcd.print("   ");
+    lcd.setCursor(12, 1);
+    lcd.print((int)contadorAzul);
+
+    // UART
+    while (Serial.available()) {
+      char c = Serial.read();
+      if (c == '+') {
+        if (contadorAzul < 255) contadorAzul++;
+        Serial.print("AZUL:");
+        Serial.println(contadorAzul);
+      } else if (c == '-') {
+        if (contadorAzul > 0) contadorAzul--;
+        Serial.print("AZUL:");
+        Serial.println(contadorAzul);
+      } else {
+      }
+    }
+
+    delay(500); 
+}
